@@ -14,14 +14,9 @@ LIBDIRS=$2
 
 IFS=':' read -r -a libdirs <<< "$LIBDIRS"
 
-case "$(uname -m)" in
-    x86_64)         ARCH="x86-64" ;;
-    aarch64)        ARCH="aarch64" ;;
-    loongarch64)    ARCH="LoongArch" ;;
-    *)              echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
-esac
+. "$(dirname "${BASH_SOURCE[0]}")/common/elf.sh"
 
-for elf in $(find "$ELFDIR" -type f -exec file {} + | grep ELF | grep -E "executable|shared object" | grep "$ARCH" | grep "dynamically" | grep -E "SYSV|GNU/Linux" | cut -d: -f1); do
+while IFS= read -r elf; do
     elf_parentdir=$(dirname "$elf")
 
     rpaths=()
@@ -40,4 +35,4 @@ for elf in $(find "$ELFDIR" -type f -exec file {} + | grep ELF | grep -E "execut
         echo "Set the rpath of $elf to $relative_rpath"
         patchelf --set-rpath "$relative_rpath" "$elf" --force-rpath
     fi
-done
+done < <(find_dynamic_elfs "$ELFDIR" 'executable|shared object')

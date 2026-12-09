@@ -25,20 +25,15 @@ in_excludedirs() {
     return 1
 }
 
-case "$(uname -m)" in
-    x86_64)         ARCH="x86-64" ;;
-    aarch64)        ARCH="aarch64" ;;
-    loongarch64)    ARCH="LoongArch" ;;
-    *)              echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
-esac
+. "$(dirname "${BASH_SOURCE[0]}")/common/elf.sh"
 
-for elf in `find $ELFDIR -type f -exec file {} + | grep ELF | grep -E "executable|shared object" | grep "$ARCH" | grep "dynamically" | grep -E "SYSV|GNU/Linux" | cut -d: -f1`; do 
+while IFS= read -r elf; do
     echo "Analysing $elf"
-    ldd $elf
-    for sopath in `ldd $elf 2>&1 | grep -E '.+.so.* => /.+.so.* \(0x.+\)' | awk '{print $3}'`; do 
+    ldd "$elf"
+    for sopath in `ldd "$elf" 2>&1 | grep -E '.+.so.* => /.+.so.* \(0x.+\)' | awk '{print $3}'`; do
         sopaths+=($sopath)
     done
-done
+done < <(find_dynamic_elfs "$ELFDIR" 'executable|shared object')
 
 sopaths=(`for i in ${sopaths[*]}; do echo $i; done | sort -u`) 
 

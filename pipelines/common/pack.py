@@ -4,7 +4,6 @@ from functools import cached_property
 from pathlib import PurePosixPath
 
 from xflow.framework.pipeline import Pipeline
-from .scripts import copy_deps, check_deps, set_rpath, set_interp
 
 
 class pack(Pipeline):
@@ -114,7 +113,7 @@ class pack(Pipeline):
         :param destdir: 目标目录。
         :param script: 安装脚本名。
         """
-        self.node.putfile(f'scripts/{script}', destdir)
+        self.node.putfile(self.scriptdir.joinpath(script), destdir)
         with self.node.dir(destdir):
             if script != 'install.sh':
                 self.node.exec(f'mv {script} install.sh')
@@ -185,18 +184,18 @@ class pack_c(pack):
             full_excludedirs = f'{libdir}'
         self.node.exec(f'mkdir -p {destdir}')
         with self.nixenv():
-            copy_deps(self.node, elfdir, destdir, excludedirs=full_excludedirs)
-            set_rpath(self.node, elfdir, f'{libdir}:{destdir}')
+            self.scripts.copy_deps(elfdir, destdir, excludedirs=full_excludedirs)
+            self.scripts.set_rpath(elfdir, f'{libdir}:{destdir}')
         if checkdeps:
             with self.nixenv():
-                check_deps(self.node, elfdir)
+                self.scripts.check_deps(elfdir)
         if copyinterp:
             with self.nixenv():
                 bash_path = self.node.exec('which bash')
                 interp_path = self.node.exec(f'patchelf --print-interpreter {bash_path}')
                 interp_name = interp_path.split('/')[-1]
                 self.node.exec(f'cp {interp_path} {destdir}')
-                set_interp(self.node, elfdir, f'./lib/copied/{interp_name}')
+                self.scripts.set_interp(elfdir, f'./lib/copied/{interp_name}')
         if copylocales:
             locales_savedir = destdir
             self.node.exec(f'mkdir -p {locales_savedir}')

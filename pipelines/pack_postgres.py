@@ -4,7 +4,6 @@ from typing_extensions import Self
 
 from xflow.framework.pipeline import Pipeline
 from .common.pack import pack_c
-from .common.scripts import copy_perl, copy_python, copy_tcl, wrap_envs
 
 from pydantic import model_validator
 
@@ -103,13 +102,13 @@ class pack_postgres(pack_c):
         with self.nixenv():
             if '--with-perl' in self.configure_options:
                 perldir = elfdir.joinpath('lib/copied/perl')
-                copy_perl(self.node, perldir)
+                self.scripts.copy_perl(perldir)
             if '--with-python' in self.configure_options:
                 pythondir = elfdir.joinpath('lib/copied/python')
-                copy_python(self.node, pythondir)
+                self.scripts.copy_python(pythondir)
             if '--with-tcl' in self.configure_options:
                 tcldir = elfdir.joinpath('lib/copied/tcl')
-                copy_tcl(self.node, tcldir)
+                self.scripts.copy_tcl(tcldir)
 
         super().copy_deps(elfdir,
                           copylocales=True)
@@ -129,10 +128,7 @@ class pack_postgres(pack_c):
                 'TCL_LIBRARY=$TOPDIR/lib/copied/tcl',
                 'TCLLIBPATH=$TOPDIR/lib/copied/tcl',
             ))
-        wrap_envs(self.node,
-                  elfdir,
-                  'bin',
-                  envs)
+        self.scripts.wrap_envs(elfdir, 'bin', envs)
 
     def teardown(self) -> None:
         """
